@@ -295,7 +295,7 @@
       <input type="text" id="f_title" placeholder="논문 제목">
 
       <label>저자</label>
-      <input type="text" id="f_authors" placeholder="예: Kim, S.">
+      <input type="text" id="f_authors" placeholder="예: Kim, S.W.">
 
       <label>DOI</label>
       <div class="if-row">
@@ -1310,7 +1310,7 @@ function updateAPA(){
   const doi = document.getElementById('f_doi').value.trim();
   const out = document.getElementById('apaOutput');
   if(!authors && !title && !journal && !doi){
-    out.textContent = "필드를 채우면 APA 인용이 자동으로 생성됩니다.";
+    out.textContent = "필드를 채우면 APA style citation이 자동으로 생성됩니다.";
     return;
   }
   const year = pubDate ? pubDate.slice(0,4) : "";
@@ -1327,7 +1327,7 @@ function copyAPA(){
   const status = document.getElementById('statusLine');
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(text).then(()=>{
-      status.textContent = "APA 인용을 클립보드에 복사했어요.";
+      status.textContent = "APA style citation을 클립보드에 복사했어요.";
     }).catch(()=>{
       status.textContent = "복사에 실패했어요 — 직접 드래그해서 복사해주세요.";
     });
