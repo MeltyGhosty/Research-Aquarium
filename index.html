@@ -4,6 +4,29 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Research Aquarium</title>
+
+<!-- Firebase: Google 로그인 + Firestore 동기화 -->
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
+<script>
+  // ↓↓↓ 여기를 본인의 firebaseConfig 값으로 바꿔주세요 (Firebase 콘솔 > 프로젝트 설정 > 웹 앱) ↓↓↓
+  const firebaseConfig = {
+    apiKey: "AIzaSyA0DTSR6K8SFXVSgxKxkeFhk6KChY_tDSc",
+    authDomain: "research-aquarium.firebaseapp.com",
+    projectId: "research-aquarium",
+    storageBucket: "research-aquarium.firebasestorage.app",
+    messagingSenderId: "867006950789",
+    appId: "1:867006950789:web:d7e721b8d59c9104f1e8ec"
+  };
+  let firebaseEnabled = false;
+  try{
+    if(firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY"){
+      firebase.initializeApp(firebaseConfig);
+      firebaseEnabled = true;
+    }
+  }catch(e){ console.error("Firebase 초기화 실패", e); }
+</script>
 <link rel="apple-touch-icon" sizes="57x57" href="apple-icon-57x57.png">
 <link rel="apple-touch-icon" sizes="60x60" href="apple-icon-60x60.png">
 <link rel="apple-touch-icon" sizes="72x72" href="apple-icon-72x72.png">
@@ -53,6 +76,11 @@
   .bubble-mark{width:66px;height:66px;flex-shrink:0;object-fit:contain;}
   .masthead h1{font-family:'Playfair Display', serif;font-weight:700;font-size:38px;letter-spacing:0.2px;margin:0;color:var(--navy);}
   .masthead .sub{font-family:'IBM Plex Mono', monospace;font-size:11px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-top:2px;}
+  .auth-box{display:flex;align-items:center;gap:10px;}
+  .auth-signed-in{display:flex;align-items:center;gap:8px;}
+  .auth-avatar{width:26px;height:26px;border-radius:50%;object-fit:cover;border:1px solid var(--glass-border);}
+  .auth-name{font-size:12.5px;color:var(--navy);font-weight:500;}
+  .sync-status{font-size:11px;color:var(--muted);font-family:'IBM Plex Mono', monospace;}
 
   /* category tabs: glassmorphism droplet pills */
   .tabs{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:22px;}
@@ -206,6 +234,15 @@
         <h1>Research Aquarium</h1>
         <div class="sub">Personal Paper Tank</div>
       </div>
+    </div>
+    <div class="auth-box" id="authBox">
+      <button class="ghost small" id="signInBtn" onclick="signInWithGoogle()" style="display:none;">Google로 로그인</button>
+      <div class="auth-signed-in" id="authSignedIn" style="display:none;">
+        <img id="authAvatar" class="auth-avatar" src="" alt="">
+        <span id="authName" class="auth-name"></span>
+        <button class="ghost small" onclick="signOutUser()">로그아웃</button>
+      </div>
+      <span class="sync-status" id="syncStatus"></span>
     </div>
   </div>
 
@@ -398,8 +435,22 @@ let activeCategory = "전체";
 let currentId = null;
 let currentNoteId = null;
 let savedNoteRange = null;
+let currentUser = null;
+let db = null;
+
+function userDocRef(){
+  return db.collection('users').doc(currentUser.uid);
+}
 
 async function loadPapers(){
+  if(currentUser){
+    try{
+      const snap = await userDocRef().collection('papers').get();
+      papers = snap.docs.map(d => d.data());
+      localStorage.setItem(STORE_KEY, JSON.stringify(papers));
+      return;
+    }catch(e){ console.error("Firestore 불러오기 실패, 로컬 데이터 사용", e); }
+  }
   try{
     const raw = localStorage.getItem(STORE_KEY);
     papers = raw ? JSON.parse(raw) : [];
@@ -408,10 +459,21 @@ async function loadPapers(){
 
 async function persist(){
   try{ localStorage.setItem(STORE_KEY, JSON.stringify(papers)); }
-  catch(e){ console.error("저장 실패", e); }
+  catch(e){ console.error("로컬 저장 실패", e); }
+  if(currentUser){
+    await syncCollectionToFirestore('papers', papers);
+  }
 }
 
 async function loadNotes(){
+  if(currentUser){
+    try{
+      const snap = await userDocRef().collection('notes').get();
+      notes = snap.docs.map(d => d.data());
+      localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+      return;
+    }catch(e){ console.error("Firestore 불러오기 실패, 로컬 데이터 사용", e); }
+  }
   try{
     const raw = localStorage.getItem(NOTES_KEY);
     notes = raw ? JSON.parse(raw) : [];
@@ -420,10 +482,21 @@ async function loadNotes(){
 
 async function persistNotes(){
   try{ localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); }
-  catch(e){ console.error("저장 실패", e); }
+  catch(e){ console.error("로컬 저장 실패", e); }
+  if(currentUser){
+    await syncCollectionToFirestore('notes', notes);
+  }
 }
 
 async function loadCategories(){
+  if(currentUser){
+    try{
+      const doc = await userDocRef().collection('meta').doc('categories').get();
+      categories = (doc.exists && Array.isArray(doc.data().list)) ? doc.data().list : [];
+      localStorage.setItem(CAT_KEY, JSON.stringify(categories));
+      return;
+    }catch(e){ console.error("Firestore 불러오기 실패, 로컬 데이터 사용", e); }
+  }
   try{
     const raw = localStorage.getItem(CAT_KEY);
     categories = raw ? JSON.parse(raw) : [];
@@ -432,7 +505,85 @@ async function loadCategories(){
 
 async function persistCategories(){
   try{ localStorage.setItem(CAT_KEY, JSON.stringify(categories)); }
-  catch(e){ console.error("저장 실패", e); }
+  catch(e){ console.error("로컬 저장 실패", e); }
+  if(currentUser){
+    try{
+      await userDocRef().collection('meta').doc('categories').set({list: categories});
+      setSyncStatus("동기화됨 ✓");
+    }catch(e){ console.error("Firestore 저장 실패", e); setSyncStatus("동기화 실패"); }
+  }
+}
+
+// papers/notes 컬렉션 전체를 현재 배열 상태로 다시 써넣는 방식(개인용 규모에 충분히 적합)
+async function syncCollectionToFirestore(collectionName, arr){
+  try{
+    setSyncStatus("동기화 중...");
+    const colRef = userDocRef().collection(collectionName);
+    const existing = await colRef.get();
+    const batch = db.batch();
+    existing.docs.forEach(d => batch.delete(d.ref));
+    arr.forEach(item => batch.set(colRef.doc(item.id), item));
+    await batch.commit();
+    setSyncStatus("동기화됨 ✓");
+  }catch(e){
+    console.error("Firestore 저장 실패", e);
+    setSyncStatus("동기화 실패 (로컬엔 저장됨)");
+  }
+}
+
+function setSyncStatus(text){
+  const el = document.getElementById('syncStatus');
+  if(el) el.textContent = text;
+  if(text) setTimeout(()=>{ if(el && el.textContent === text) el.textContent = ""; }, 3000);
+}
+
+/* ---------- Google 로그인 / 로그아웃 ---------- */
+function signInWithGoogle(){
+  if(!firebaseEnabled){
+    alert("Firebase 설정이 아직 안 되어 있어요. 코드 상단의 firebaseConfig를 채워주세요.");
+    return;
+  }
+  const provider = new firebase.auth.GoogleAuthProvider();
+  firebase.auth().signInWithPopup(provider).catch(err=>{
+    console.error(err);
+    alert("로그인에 실패했어요: " + err.message);
+  });
+}
+
+function signOutUser(){
+  firebase.auth().signOut();
+}
+
+function updateAuthUI(){
+  const signInBtn = document.getElementById('signInBtn');
+  const signedInBox = document.getElementById('authSignedIn');
+  if(currentUser){
+    signInBtn.style.display = "none";
+    signedInBox.style.display = "flex";
+    document.getElementById('authAvatar').src = currentUser.photoURL || "";
+    document.getElementById('authName').textContent = currentUser.displayName || currentUser.email || "";
+  }else{
+    signInBtn.style.display = "inline-block";
+    signedInBox.style.display = "none";
+  }
+}
+
+if(firebaseEnabled){
+  db = firebase.firestore();
+  firebase.auth().onAuthStateChanged(async (user)=>{
+    currentUser = user;
+    updateAuthUI();
+    setSyncStatus(user ? "불러오는 중..." : "");
+    await loadCategories();
+    await loadPapers();
+    await loadNotes();
+    renderTabs();
+    render();
+    renderNotes();
+    if(user) setSyncStatus("동기화됨 ✓");
+  });
+}else{
+  document.getElementById('signInBtn').style.display = "none";
 }
 
 /* ---------- 백업 내보내기 / 불러오기 ---------- */
@@ -819,6 +970,33 @@ function buildResizableImageHtml(src){
   return `<img src="${src}" style="width:260px;height:auto;" draggable="false">`;
 }
 
+function compressImageFile(file){
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      const img = new Image();
+      img.onload = ()=>{
+        const maxDim = 1000;
+        let w = img.width, h = img.height;
+        if(w > maxDim || h > maxDim){
+          const scale = maxDim / Math.max(w, h);
+          w = Math.round(w * scale);
+          h = Math.round(h * scale);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 function applyColor(color){
   document.getElementById('noteEditor').focus();
   document.execCommand('foreColor', false, color);
@@ -953,11 +1131,11 @@ document.getElementById('noteEditor').addEventListener('paste', function(e){
   const clipboardData = e.clipboardData || window.clipboardData;
 
   function insertImageFromFile(file){
-    const reader = new FileReader();
-    reader.onload = ()=>{
-      document.execCommand('insertHTML', false, buildResizableImageHtml(reader.result));
-    };
-    reader.readAsDataURL(file);
+    compressImageFile(file).then(dataUrl=>{
+      document.execCommand('insertHTML', false, buildResizableImageHtml(dataUrl));
+    }).catch(()=>{
+      document.getElementById('noteStatusLine').textContent = "이미지를 처리하지 못했어요.";
+    });
   }
 
   // 1) raw image bytes on the clipboard (e.g. screenshot, "copy image")
@@ -1006,18 +1184,19 @@ document.getElementById('noteEditor').addEventListener('paste', function(e){
 document.getElementById('noteImageInput').addEventListener('change', (e)=>{
   const file = e.target.files[0];
   if(!file) return;
-  const reader = new FileReader();
-  reader.onload = ()=>{
-    const editor = document.getElementById('noteEditor');
+  const editor = document.getElementById('noteEditor');
+  const range = savedNoteRange;
+  compressImageFile(file).then(dataUrl=>{
     editor.focus();
-    if(savedNoteRange){
+    if(range){
       const sel = window.getSelection();
       sel.removeAllRanges();
-      sel.addRange(savedNoteRange);
+      sel.addRange(range);
     }
-    document.execCommand('insertHTML', false, buildResizableImageHtml(reader.result));
-  };
-  reader.readAsDataURL(file);
+    document.execCommand('insertHTML', false, buildResizableImageHtml(dataUrl));
+  }).catch(()=>{
+    document.getElementById('noteStatusLine').textContent = "이미지를 처리하지 못했어요.";
+  });
   e.target.value = '';
 });
 /* ---------- DOI / metadata ---------- */
@@ -1349,6 +1528,7 @@ document.getElementById('f_doi').addEventListener('blur', async (e)=>{
 });
 
 (async function init(){
+  if(firebaseEnabled) return; // onAuthStateChanged handles load/render in this case
   await loadCategories();
   await loadPapers();
   await loadNotes();
