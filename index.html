@@ -250,7 +250,7 @@
 
   <div class="dropzone" id="dropzone">
     <div class="big">논문 링크 또는 PDF 파일을 여기에 끌어다 놓으세요</div>
-    <p>DOI가 포함된 링크면 저널명 · Abstract · 퍼블리시 날짜 · 저널 IF까지 자동으로 검색해서 채워줍니다. PDF를 놓으면 첫 페이지가 표지 사진이 됩니다.</p>
+    <p>DOI 입력 시 제목 · 저자 · 저널명 · Abstract · Published date · APA style가 자동 완성됩니다. (저널 IF, Quarter, Citation은 수동 기입)</p>
     <div class="actions">
       <button onclick="openManualModal()">+ 새 논문 추가</button>
       <button class="ghost" onclick="document.getElementById('pdfInput').click()">PDF 파일 선택</button>
@@ -335,7 +335,7 @@
       <label>Abstract</label>
       <textarea id="f_abstract" placeholder="자동 조회되거나 직접 붙여넣으세요"></textarea>
 
-      <label>퍼블리시 날짜</label>
+      <label>Published date</label>
       <input type="text" id="f_pubdate" placeholder="예: 2023-04-12 (자동 조회되거나 직접 입력)">
 
       <label>연구 카테고리</label>
@@ -345,11 +345,11 @@
         <button type="button" class="small" onclick="confirmNewCategoryFromModal()">추가</button>
       </div>
 
-      <label>왜 이 논문을 가져왔나 (메모)</label>
+      <label>메모</label>
       <textarea id="f_memo" placeholder="이 논문을 쓰려는 이유, 인용할 부분, 아이디어 등"></textarea>
 
-      <label>APA 인용 (자동 생성)</label>
-      <div class="apa-box" id="apaOutput">필드를 채우면 APA 인용이 자동으로 생성됩니다.</div>
+      <label>APA style (자동 생성)</label>
+      <div class="apa-box" id="apaOutput">필드를 채우면 APA style citation이 자동으로 생성됩니다.</div>
       <div class="lookup-row">
         <button type="button" class="ghost small" onclick="copyAPA()">복사</button>
       </div>
