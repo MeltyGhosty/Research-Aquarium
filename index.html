@@ -174,6 +174,7 @@
   }
   .porthole img{width:100%;height:100%;object-fit:cover;}
   .porthole .ph-placeholder{font-family:'IBM Plex Sans KR', sans-serif;font-size:10px;text-align:center;color:#cfd8ea;padding:0 8px;line-height:1.25;}
+  .porthole.note-thumb{background:#eef1f8;}
 
   .card-body{flex:1;min-width:0;padding:13px 18px;display:flex;flex-direction:column;justify-content:center;gap:5px;}
   .card-doi{font-family:'IBM Plex Mono', monospace;font-size:10.5px;color:var(--muted);letter-spacing:0.2px;
@@ -250,7 +251,7 @@
 
   <div class="dropzone" id="dropzone">
     <div class="big">논문 링크 또는 PDF 파일을 여기에 끌어다 놓으세요</div>
-    <p>DOI 입력 시 제목 · 저자 · 저널명 · Abstract · Published date · APA style가 자동 완성됩니다. (저널 IF, Quartile, Citation은 수동 기입)</p>
+    <p>DOI 입력 시 제목 · 저자 · 저널명 · Abstract · Published date · APA style이 자동 완성됩니다. (저널 IF, Quartile, Citation은 수동 기입)</p>
     <div class="actions">
       <button onclick="openManualModal()">+ 새 논문 추가</button>
       <button class="ghost" onclick="document.getElementById('pdfInput').click()">PDF 파일 선택</button>
@@ -327,13 +328,13 @@
           </div>
         </div>
         <div>
-          <label>Citation 수 (수동 입력)</label>
+          <label>Citation 수</label>
           <input type="text" id="f_citations" placeholder="예: 128">
         </div>
       </div>
 
       <label>Abstract</label>
-      <textarea id="f_abstract" placeholder="자동 조회되거나 직접 붙여넣으세요"></textarea>
+      <textarea id="f_abstract" placeholder="자동 조회되지 않을 시 직접 기입"></textarea>
 
       <label>Published date</label>
       <input type="text" id="f_pubdate" placeholder="예: 2023-04-12 (자동 조회되거나 직접 입력)">
@@ -885,7 +886,7 @@ function renderNotes(){
     card.innerHTML = `
       ${n.category ? `<div class="cat-chip">${escapeHtml(n.category)}</div>` : ""}
       <div class="porthole-wrap">
-        <div class="porthole">${thumbHtml}</div>
+        <div class="porthole note-thumb">${thumbHtml}</div>
       </div>
       <div class="card-body">
         <div class="card-title">${escapeHtml(n.title || "제목 없음")}</div>
