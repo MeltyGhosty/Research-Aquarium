@@ -987,7 +987,8 @@ function compressImageFile(file){
         canvas.width = w;
         canvas.height = h;
         canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
+        const supportsTransparency = file.type === 'image/png' || file.type === 'image/gif' || file.type === 'image/webp';
+        resolve(supportsTransparency ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.82));
       };
       img.onerror = reject;
       img.src = reader.result;
