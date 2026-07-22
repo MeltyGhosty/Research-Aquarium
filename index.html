@@ -223,6 +223,10 @@
     font-size:13px;line-height:1.6;color:var(--ink);min-height:20px;}
   .close-x{background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:0 4px;}
   .close-x:hover{color:var(--accent);}
+  .export-category-list{display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto;}
+  .export-category-list label{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink);
+    text-transform:none;letter-spacing:0;margin:0;font-weight:400;}
+  .export-category-list input[type=checkbox]{width:auto;}
 </style>
 </head>
 <body>
@@ -257,6 +261,7 @@
       <button class="ghost" onclick="document.getElementById('pdfInput').click()">PDF 파일 선택</button>
       <button class="ghost" onclick="exportBackup()">백업 파일 저장</button>
       <button class="ghost" onclick="document.getElementById('backupInput').click()">백업 파일 불러오기</button>
+      <button class="ghost" onclick="openExportModal()">Excel로 내보내기</button>
       <input type="file" id="pdfInput" accept="application/pdf">
       <input type="file" id="backupInput" accept="application/json">
     </div>
@@ -421,7 +426,27 @@
   </div>
 </div>
 
+<div class="overlay" id="exportOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Excel로 내보내기</h2>
+      <button class="close-x" onclick="closeExportModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <label>내보낼 카테고리 선택</label>
+      <div id="exportCategoryList" class="export-category-list"></div>
+    </div>
+    <div class="modal-foot">
+      <div style="margin-left:auto;display:flex;gap:8px;">
+        <button class="ghost" onclick="closeExportModal()">취소</button>
+        <button onclick="confirmExport()">내보내기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
@@ -651,6 +676,71 @@ document.getElementById('backupInput').addEventListener('change', (e)=>{
   if(file) importBackup(file);
   e.target.value = "";
 });
+
+/* ---------- Excel 내보내기 ---------- */
+function openExportModal(){
+  renderExportCategoryList();
+  document.getElementById('exportOverlay').classList.add('open');
+}
+
+function closeExportModal(){
+  document.getElementById('exportOverlay').classList.remove('open');
+}
+
+function renderExportCategoryList(){
+  const container = document.getElementById('exportCategoryList');
+  const cats = ["전체", ...categories, "미분류"];
+  container.innerHTML = cats.map((c, i) => `
+    <label><input type="checkbox" class="export-cat-checkbox" value="${escapeHtml(c)}" ${i===0 ? 'checked' : ''}> ${escapeHtml(c)}</label>
+  `).join("");
+  container.querySelectorAll('.export-cat-checkbox').forEach(cb=>{
+    cb.addEventListener('change', ()=>{
+      if(cb.value === "전체"){
+        container.querySelectorAll('.export-cat-checkbox').forEach(o=>{ if(o!==cb) o.checked = cb.checked; });
+      }else if(!cb.checked){
+        container.querySelector('.export-cat-checkbox[value="전체"]').checked = false;
+      }
+    });
+  });
+}
+
+function confirmExport(){
+  const checked = Array.from(document.querySelectorAll('.export-cat-checkbox:checked')).map(cb=>cb.value);
+  if(checked.length === 0){
+    alert("내보낼 카테고리를 하나 이상 선택해주세요.");
+    return;
+  }
+  const includeAll = checked.includes("전체");
+  const selected = includeAll
+    ? papers
+    : papers.filter(p => checked.includes(p.category || "미분류"));
+
+  if(selected.length === 0){
+    alert("선택한 카테고리에 논문이 없어요.");
+    return;
+  }
+
+  const rows = selected.map(p => ({
+    "제목": p.title || "",
+    "저자": p.authors || "",
+    "저널명": p.journal || "",
+    "IF": p.ifValue || "",
+    "Quartile": p.quartile || "",
+    "Citation 수": p.citations || "",
+    "DOI": p.doi || "",
+    "퍼블리시 날짜": p.pubDate || "",
+    "카테고리": p.category || "미분류",
+    "메모": p.memo || "",
+    "Abstract": p.abstract || "",
+    "URL": p.url || ""
+  }));
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "논문목록");
+  XLSX.writeFile(wb, `research-aquarium-${new Date().toISOString().slice(0,10)}.xlsx`);
+  closeExportModal();
+}
 
 function escapeHtml(str){
   if(!str) return "";
