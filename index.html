@@ -1378,7 +1378,7 @@ async function fetchMetadata(doi){
 
 function searchIfOnGoogle(){
   const journal = document.getElementById('f_journal').value.trim();
-  const q = journal ? `${journal} impact factor` : "journal impact factor";
+  const q = journal ? `${journal} impact factor quartile` : "journal impact factor quartile";
   window.open(`https://www.google.com/search?q=${encodeURIComponent(q)}`, '_blank');
 }
 
